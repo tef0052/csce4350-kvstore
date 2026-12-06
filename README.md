@@ -1,0 +1,58 @@
+# Simple Key-Value Store
+
+A persistent key-value database for CSCE 3600, written in Python. It reads commands on STDIN, prints results on STDOUT, and saves every change to an append-only log file, `data.db`.
+
+## Running
+
+```bash
+python3 main.py
+```
+
+Requires Python 3.10 or newer, with no other dependencies. Type commands one per line; `EXIT` (or end of input) quits. Commands are case-insensitive, and values containing spaces can be quoted: `SET msg "hello world"`.
+
+## Commands
+
+| Command | Output |
+|---|---|
+| `SET key value` | `OK` |
+| `GET key` | the value, or `nil` |
+| `DEL key [key ...]` | number of keys removed |
+| `EXISTS key [key ...]` | number of keys that exist |
+| `MSET k1 v1 [k2 v2 ...]` | `OK` |
+| `MGET k1 [k2 ...]` | one value (or `nil`) per line |
+| `EXPIRE key seconds` | `1` if set, `0` if the key is missing |
+| `TTL key` | seconds left, `-1` if no expiry, `-2` if missing |
+| `RANGE start end` | keys between start and end (inclusive), one per line |
+| `BEGIN` / `COMMIT` / `ABORT` | `OK` |
+| `HSET hash field value` | `1` if new field, `0` if updated |
+| `HGET hash field` | the value, or `nil` |
+| `HGETALL hash` | field and value on alternating lines |
+| `LPUSH key value` / `RPUSH key value` | new list length |
+| `LRANGE key start stop` | items one per line (negative indexes count from the end) |
+| `INCR key` / `DECR key` | the new number |
+| `FLUSHDB` | `OK` |
+| `EXIT` | quits |
+
+Empty results print `(empty)`. Errors start with `ERR`.
+
+## Design
+
+- **`kvstore/index.py`**: the in-memory index. It is a hand-built sorted array searched with binary search; no built-in dict or map is used. Sorted keys make `RANGE` a simple scan, and setting an existing key replaces its value (last write wins).
+- **`kvstore/storage.py`**: the append-only log. Each change is one JSON line added to the end of `data.db` and flushed with `fsync` right away. On startup the log is replayed from top to bottom to rebuild the index. A half-written last line, left by a crash, is skipped.
+- **`kvstore/db.py`**: command logic. Each command is turned into simple log records (`SET`, `DEL`, `EXPIREAT`, `HSET`, `LPUSH`, `RPUSH`, `FLUSHDB`), so replay produces exactly the same state.
+  - **Expiration** stores an absolute expiry time. Expired keys are removed the next time they are accessed.
+  - **Transactions** apply changes in memory but hold the log records until `COMMIT`, which writes them all at once. `ABORT` discards them and reloads from disk.
+- **`kvstore/cli.py`**: the STDIN/STDOUT loop. It prints no prompt, so piped input works the same as typed input.
+
+## Testing
+
+```bash
+python3 -m unittest discover -v   # unit tests
+ruff check . && ruff format --check .   # lint + formatting
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, format check and tests on every push.
+
+## Gradebot
+
+Set the work directory to this repo and the run command to `python3 main.py`.
