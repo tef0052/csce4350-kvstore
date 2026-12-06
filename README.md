@@ -1,6 +1,6 @@
 # Simple Key-Value Store
 
-A persistent key-value database for CSCE 3600, written in Python. It reads commands on STDIN, prints results on STDOUT, and saves every change to an append-only log file, `data.db`.
+A persistent key-value database for CSCE 4350, written in Python. It reads commands on STDIN, prints results on STDOUT, and saves every change to an append-only log file, `data.db`.
 
 ## Running
 
