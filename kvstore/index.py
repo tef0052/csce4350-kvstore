@@ -66,12 +66,15 @@ class SortedIndex:
         del self._values[pos]
         return True
 
-    def range_keys(self, start, end):
-        """Return keys k with start <= k <= end, in lexicographic order."""
+    def range_keys(self, start, end=None):
+        """Return keys k with start <= k <= end, in lexicographic order.
+
+        ``end=None`` means there is no upper limit.
+        """
         low = self._position(start)
         result = []
         for i in range(low, len(self._keys)):
-            if self._keys[i] > end:
+            if end is not None and self._keys[i] > end:
                 break
             result.append(self._keys[i])
         return result
